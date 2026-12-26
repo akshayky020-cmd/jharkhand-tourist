@@ -1,0 +1,5 @@
+{
+  "summary": "Security hardening summary and PoC verification results for the Jharkhand Tourist platform, covering session revocation, portal isolation, brute-force lockouts, security headers/CSP, password reset safety, Super Admin monitoring, and functional regression checks.",
+  "updatedAt": "2026-11-25T13:52:27.365821256Z",
+  "userFacing": true
+}

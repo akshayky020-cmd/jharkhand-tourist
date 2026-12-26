@@ -1,0 +1,6 @@
+{
+  "name": "Jharkhand Tourist",
+  "description": "All India Bus Booking & Travel Management System. Search buses across India, view live seat availability without login, book in 16 Indian languages, and download QR digital tickets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

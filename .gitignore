@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+*.db
+*.db-shm
+*.db-wal
+.env*
+!.env.example
+data/.session_secret
+data/.sandbox_rzp_secret
+data/.backend.lock
+data/.backend-runtime.json
