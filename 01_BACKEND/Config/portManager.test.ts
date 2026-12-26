@@ -12,6 +12,11 @@ import {
   listenWithPortFallback,
   releaseBackendRuntimeFiles,
 } from './portManager.ts';
+import {
+  BACKEND_HOST,
+  BACKEND_PORT,
+  resolveBackendListenConfig,
+} from './constants.ts';
 
 test('buildPortCandidateList prefers the standalone backend port and preserves fallbacks', () => {
   assert.deepEqual(buildPortCandidateList(4001), [4001, 3000, 4002, 5001, 5002, 6001, 6002]);
@@ -110,6 +115,24 @@ test('strict backend listener binds only to the configured loopback address', as
     releaseBackendRuntimeFiles(tempDataDir);
     fs.rmSync(tempDataDir, { recursive: true, force: true });
   }
+});
+
+test('backend listen config stays on loopback locally and honors Render PORT binding', () => {
+  assert.deepEqual(resolveBackendListenConfig({}), { host: BACKEND_HOST, port: BACKEND_PORT });
+  assert.deepEqual(resolveBackendListenConfig({ RENDER: 'true', PORT: '10000' }), {
+    host: '0.0.0.0',
+    port: 10000,
+  });
+  assert.deepEqual(resolveBackendListenConfig({ PORT: '8080' }), {
+    host: '0.0.0.0',
+    port: 8080,
+  });
+  assert.deepEqual(resolveBackendListenConfig({ HOST: '::', PORT: '8080' }), {
+    host: '::',
+    port: 8080,
+  });
+  assert.throws(() => resolveBackendListenConfig({ PORT: 'not-a-port' }), /PORT/);
+  assert.throws(() => resolveBackendListenConfig({ PORT: '70000' }), /PORT/);
 });
 
 test('acquireSingleBackendInstanceLock recovers stale lock and blocks live duplicate lock', async () => {

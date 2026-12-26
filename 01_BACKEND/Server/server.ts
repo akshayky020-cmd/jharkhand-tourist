@@ -9,7 +9,7 @@ import {
   pingMongo,
   sanitizeMongoError,
 } from '../Database/mongo.ts';
-import { BACKEND_HOST, BACKEND_PORT } from '../Config/constants.ts';
+import { BACKEND_PORT, resolveBackendListenConfig } from '../Config/constants.ts';
 import { validateBackendEnvironment } from '../Config/environment.ts';
 import {
   acquireSingleBackendInstanceLock,
@@ -23,9 +23,8 @@ import {
 } from '../Middleware/security.ts';
 import { registerApiRoutes } from '../Routes/index.ts';
 
-const PORT = 4001;
 const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
-let activePort = PORT;
+let activePort = BACKEND_PORT;
 
 const app = express();
 
@@ -137,6 +136,7 @@ function registerShutdownHandlers(httpServer?: { close: (cb: () => void) => void
 async function start(): Promise<void> {
   loadBackendEnv();
   validateBackendEnvironment();
+  const listenConfig = resolveBackendListenConfig();
 
   await acquireSingleBackendInstanceLock(dataDir);
   registerShutdownHandlers();
@@ -148,9 +148,9 @@ async function start(): Promise<void> {
     console.log('MongoDB Atlas connected and indexes initialized.');
 
     const listenResult = await listenWithPortFallback(app, {
-      preferredPort: PORT,
+      preferredPort: listenConfig.port,
       dataDir,
-      host: '127.0.0.1',
+      host: listenConfig.host,
       strict: true,
     });
     activePort = listenResult.port;
@@ -160,7 +160,7 @@ async function start(): Promise<void> {
         `Automatic port management selected port ${activePort} (skipped occupied ports: ${listenResult.skippedOccupiedPorts.join(', ')}).`
       );
     }
-    console.log(`Jharkhand Tourist API server listening on ${listenResult.url} (host=${BACKEND_HOST}, port=${BACKEND_PORT})`);
+    console.log(`Jharkhand Tourist API server listening on ${listenResult.url} (host=${listenConfig.host}, port=${listenConfig.port})`);
     console.log(`Health check endpoint: ${listenResult.url}/api/health`);
 
     process.removeAllListeners('SIGINT');

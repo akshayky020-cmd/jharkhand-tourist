@@ -1,7 +1,7 @@
 # Production Deployment and Launch Checklist
 
 ## 1. Required topology
-- Node.js backend API listening on fixed loopback `127.0.0.1:4001` behind an HTTPS reverse proxy (TLS termination).
+- Node.js backend API listens on loopback `127.0.0.1:4001` locally by default. On managed hosts such as Render it binds to `0.0.0.0` and the platform-provided `PORT` automatically (override with `HOST`/`PORT` if needed).
 - Static React/Vite frontend built with `npm run build` and hosted on the approved static host/CDN (or same HTTPS origin reverse-proxied).
 - MongoDB Atlas database (replica set required for transactions). Test DB must remain separate.
 - No frontend source or Vite server is served by the backend in production.
@@ -65,5 +65,20 @@ Configure the host/CDN for the frontend HTML with at minimum:
 - [ ] Hosted Razorpay sandbox checkout + webhook + refund verification evidence.
 - [ ] Explicit approval for live payments and controlled live transaction; `RAZORPAY_LIVE_APPROVED=true`.
 - [ ] Full deployed-candidate regression (all Admin sections/pages, APIs, roles, booking concurrency, payments, mobile/desktop).
+
+## 8. Render deployment notes
+
+**Backend Web Service**
+- Build Command: `npm ci --include=dev` (use `npm install --include=dev` if no lockfile install is desired).
+- Start Command: `npm start` (runs `tsx 01_BACKEND/Server/server.ts --production`).
+- Health Check Path: `/api/health`.
+- Set `MONGODB_URI` and `AUTH_SECRET` (at least 32 characters) in the Render Environment tab. Also set `APP_URL` (and optionally `CORS_ORIGIN`) to the frontend HTTPS origin. Do not upload `01_BACKEND/.env`; it is local-only and gitignored.
+- The service binds to `0.0.0.0:$PORT` automatically on Render. The API root `/` intentionally returns JSON 404; it does not serve the frontend.
+
+**Frontend Static Site**
+- Build Command: `npm ci --include=dev && npm run build`.
+- Publish Directory: `dist`.
+- Set `VITE_API_BASE_URL=https://<your-api-service>.onrender.com` and `VITE_PUBLIC_SITE_URL=https://<your-frontend-site>` as build-time environment variables.
+- If using one Web Service behind an external reverse proxy instead, configure that proxy separately; Render Web Services route directly to the backend port.
 
 **Current status:** none of the gated production actions above were executed. The workspace contains no live credentials or hosting configuration.

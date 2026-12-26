@@ -47,11 +47,11 @@ test('unmatched API and non-API backend routes have JSON 404 handlers', () => {
   );
 });
 
-test('backend startup and health response use the fixed loopback API address', () => {
-  assert.match(serverSource, /const PORT = 4001;/);
+test('backend startup uses loopback locally and honors platform-provided bind address', () => {
+  assert.match(serverSource, /resolveBackendListenConfig\(\)/);
   assert.match(
     serverSource,
-    /preferredPort:\s*PORT,\s*dataDir,\s*host:\s*['"]127\.0\.0\.1['"],\s*strict:\s*true/
+    /preferredPort:\s*listenConfig\.port,\s*dataDir,\s*host:\s*listenConfig\.host,\s*strict:\s*true/
   );
   assert.match(serverSource, /url:\s*`http:\/\/127\.0\.0\.1:\$\{activePort\}`/);
 });
