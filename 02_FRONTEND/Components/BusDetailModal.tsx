@@ -37,7 +37,7 @@ import {
   Calendar,
   Award,
 } from 'lucide-react';
-import { apiFetch } from '../Services/api.ts';
+import { apiFetch, resolveMediaUrl } from '../Services/api.ts';
 import { useApp } from '../Context/AppContext.tsx';
 import { SeatMap } from './SeatMap.tsx';
 import { TicketCard } from './TicketCard.tsx';
@@ -273,7 +273,9 @@ export const BusDetailModal: React.FC<BusDetailModalProps> = ({
 
   if (!trip || !liveTrip) return null;
 
-  const photos = liveTrip.photos.length > 0 ? liveTrip.photos : [FALLBACK_PHOTO];
+  const photos = (liveTrip.photos.length > 0 ? liveTrip.photos : [FALLBACK_PHOTO]).map((photo) =>
+    resolveMediaUrl(photo)
+  );
   const currentPhoto = photos[photoIdx % photos.length];
 
   const boardingOptions = liveTrip.stops.filter((s) => s.boardingAllowed);
@@ -681,7 +683,7 @@ export const BusDetailModal: React.FC<BusDetailModalProps> = ({
   const totalFare = totalFarePreview;
 
   const handleDownloadQr = async () => {
-    const qrSrc = qrPayment.qrImageUrl || generatedQrUrl;
+    const qrSrc = resolveMediaUrl(qrPayment.qrImageUrl) || generatedQrUrl;
     if (!qrSrc) {
       setError('QR code is still loading. Please try again in a moment.');
       return;
@@ -909,7 +911,7 @@ export const BusDetailModal: React.FC<BusDetailModalProps> = ({
         {/* Top Booking Hero Header */}
         <div className="jt-booking-hero">
           <img
-            src={liveTrip.photos[0] || '/src/assets/images/bus_volvo_sleeper_1795159782213.jpg'}
+            src={resolveMediaUrl(liveTrip.photos[0]) || '/src/assets/images/bus_volvo_sleeper_1795159782213.jpg'}
             alt=""
             aria-hidden="true"
             className="jt-booking-hero-bg"
@@ -1450,7 +1452,7 @@ export const BusDetailModal: React.FC<BusDetailModalProps> = ({
                               <div className="flex h-36 w-36 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-2 sm:h-40 sm:w-40">
                                 {qrPayment.qrImageUrl || generatedQrUrl ? (
                                   <img
-                                    src={qrPayment.qrImageUrl || generatedQrUrl}
+                                    src={resolveMediaUrl(qrPayment.qrImageUrl) || generatedQrUrl}
                                     alt="Merchant UPI QR Code"
                                     className="h-full w-full object-contain"
                                   />

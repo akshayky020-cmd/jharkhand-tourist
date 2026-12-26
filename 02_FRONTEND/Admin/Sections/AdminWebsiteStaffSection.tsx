@@ -21,7 +21,7 @@ import {
   AlertTriangle,
   Activity,
 } from 'lucide-react';
-import { apiFetch, getAuthToken } from '../../Services/api.ts';
+import { apiFetch, getAuthToken, resolveApiUrl } from '../../Services/api.ts';
 import { useApp } from '../../Context/AppContext.tsx';
 import { interpolatePolicyText, PolicyRichContent } from '../../Components/LegalPageView.tsx';
 import type {
@@ -309,7 +309,7 @@ export const AdminWebsiteStaffSection: React.FC<AdminWebsiteStaffSectionProps> =
   const handleDownloadBackup = async () => {
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/admin/backup', {
+      const res = await fetch(resolveApiUrl('/api/admin/backup'), {
         credentials: 'include',
         headers: {
           'X-Requested-With': 'XMLHttpRequest',

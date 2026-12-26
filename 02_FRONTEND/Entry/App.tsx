@@ -36,7 +36,7 @@ import { AdminPage } from '../Pages/AdminPage.tsx';
 import { BookingsPage } from '../Pages/BookingsPage.tsx';
 import { RoutesPage } from '../Pages/RoutesPage.tsx';
 import { SupportPage } from '../Pages/SupportPage.tsx';
-import { apiFetch } from '../Services/api.ts';
+import { apiFetch, resolveMediaUrl } from '../Services/api.ts';
 import { LEGAL_PAGE_SLUGS, LegalPageView } from '../Components/LegalPageView.tsx';
 import type { BookingChannel, CouponInfo, LegalDocSlug, TripSearchResult } from '../Services/types.ts';
 
@@ -442,7 +442,7 @@ const PortalShell: React.FC = () => {
           >
             <span className="jt-brand-mark">
               {websiteCms.logoUrl ? (
-                <img src={websiteCms.logoUrl} alt={settings.companyName} />
+                <img src={resolveMediaUrl(websiteCms.logoUrl)} alt={settings.companyName} />
               ) : (
                 <Bus className="h-6 w-6" />
               )}
@@ -571,7 +571,7 @@ const PortalShell: React.FC = () => {
             {/* HERO + SEARCH */}
             <section className="jt-hero">
               <img
-                src={websiteCms.heroBannerUrl || '/src/assets/images/hero_luxury_coach_1795159781429.jpg'}
+                src={resolveMediaUrl(websiteCms.heroBannerUrl) || '/src/assets/images/hero_luxury_coach_1795159781429.jpg'}
                 alt="Luxury intercity highway coach traveling across India"
                 referrerPolicy="no-referrer"
                 decoding="async"
@@ -1224,7 +1224,7 @@ const PortalShell: React.FC = () => {
                             {/* Bus Thumbnail */}
                             <div className="jt-bus-photo">
                               <img
-                                src={trip.photos[0] || FALLBACK_COACH_IMAGE}
+                                src={resolveMediaUrl(trip.photos[0]) || FALLBACK_COACH_IMAGE}
                                 alt={trip.busName}
                                 loading="lazy"
                                 decoding="async"
@@ -1381,7 +1381,7 @@ const PortalShell: React.FC = () => {
                     >
                       {banner.imageUrl && (
                         <img
-                          src={banner.imageUrl}
+                          src={resolveMediaUrl(banner.imageUrl)}
                           alt={banner.title}
                           loading="lazy"
                           className="absolute inset-0 h-full w-full object-cover opacity-35 transition-transform duration-500 group-hover:scale-105"
@@ -1502,7 +1502,7 @@ const PortalShell: React.FC = () => {
               <div className="jt-footer-brand">
                 <span className="jt-brand-mark !h-11 !w-11 !flex-[0_0_44px]">
                   {websiteCms.logoUrl ? (
-                    <img src={websiteCms.logoUrl} alt={settings.companyName} />
+                    <img src={resolveMediaUrl(websiteCms.logoUrl)} alt={settings.companyName} />
                   ) : (
                     <Bus className="h-5 w-5" />
                   )}

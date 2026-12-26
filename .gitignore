@@ -9,6 +9,7 @@ coverage/
 *.db-wal
 .env*
 !.env.example
+!.env.production
 data/.session_secret
 data/.sandbox_rzp_secret
 data/.backend.lock

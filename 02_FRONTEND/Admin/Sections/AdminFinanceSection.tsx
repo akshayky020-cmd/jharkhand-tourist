@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   QrCode,
 } from 'lucide-react';
-import { apiFetch } from '../../Services/api.ts';
+import { apiFetch, resolveMediaUrl } from '../../Services/api.ts';
 import { generateUpiQrDataUrl } from '../../Services/ticketPdf.ts';
 import { useApp } from '../../Context/AppContext.tsx';
 import type {
@@ -570,7 +570,7 @@ export const AdminFinanceSection: React.FC<AdminFinanceSectionProps> = ({
               </span>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 {qrForm.qrImageUrl ? (
-                  <img src={qrForm.qrImageUrl} alt="Uploaded Merchant UPI QR Preview" className="h-44 w-44 object-contain" />
+                  <img src={resolveMediaUrl(qrForm.qrImageUrl)} alt="Uploaded Merchant UPI QR Preview" className="h-44 w-44 object-contain" />
                 ) : generatedQrPreview ? (
                   <img src={generatedQrPreview} alt="Dynamic UPI QR Preview" className="h-44 w-44 object-contain" />
                 ) : (
@@ -1031,7 +1031,7 @@ export const AdminFinanceSection: React.FC<AdminFinanceSectionProps> = ({
               <X className="h-5 w-5" />
             </button>
             <div className="mb-2 pr-8 text-xs font-bold text-slate-700">Customer Uploaded Payment Screenshot</div>
-            <img src={proofPreviewUrl} alt="Payment proof" className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />
+            <img src={resolveMediaUrl(proofPreviewUrl)} alt="Payment proof" className="mx-auto max-h-[75vh] w-full rounded-lg object-contain" />
           </div>
         </div>
       )}

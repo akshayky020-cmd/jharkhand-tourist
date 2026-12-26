@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiFetch, setAuthToken, getGuestSessionId } from '../Services/api.ts';
+import { apiFetch, setAuthToken, getGuestSessionId, resolveMediaUrl } from '../Services/api.ts';
 import type {
   IntegrationStatus,
   LanguageItem,
@@ -210,7 +210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         upsertMetaTag('name', 'keywords', data.seo.metaKeywords);
         upsertMetaTag('property', 'og:title', data.seo.ogTitle || data.seo.metaTitle);
         upsertMetaTag('property', 'og:description', data.seo.ogDescription || data.seo.metaDescription);
-        upsertMetaTag('property', 'og:image', data.seo.ogImageUrl);
+        upsertMetaTag('property', 'og:image', resolveMediaUrl(data.seo.ogImageUrl));
       } else if (data.settings.companyName) {
         document.title = `${data.settings.companyName} – All India Bus Booking & Travel Portal`;
       }

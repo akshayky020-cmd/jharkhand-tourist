@@ -14,7 +14,7 @@
     "start": "tsx 01_BACKEND/Server/server.ts --production",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5174 --strictPort",
-    "test": "tsx --test 01_BACKEND/Authentication/auth.test.ts 01_BACKEND/Config/environment.test.ts 01_BACKEND/Config/portManager.test.ts 01_BACKEND/Database/mongo.test.ts 01_BACKEND/Repositories/otp.test.ts 01_BACKEND/Repositories/users.test.ts 01_BACKEND/Services/bookingPolicy.test.ts 01_BACKEND/Services/qrPaymentPolicy.test.ts 01_BACKEND/Server/startup.test.ts 01_BACKEND/Server/separation.test.ts",
+    "test": "tsx --test 01_BACKEND/Authentication/auth.test.ts 01_BACKEND/Config/cors.test.ts 01_BACKEND/Config/environment.test.ts 01_BACKEND/Config/portManager.test.ts 01_BACKEND/Database/mongo.test.ts 01_BACKEND/Repositories/otp.test.ts 01_BACKEND/Repositories/users.test.ts 01_BACKEND/Services/bookingPolicy.test.ts 01_BACKEND/Services/qrPaymentPolicy.test.ts 01_BACKEND/Server/startup.test.ts 01_BACKEND/Server/separation.test.ts",
     "verify:mongodb": "tsx 01_BACKEND/Database/verifyMongo.ts",
     "clean": "node -e \"const fs=require('node:fs'); fs.rmSync('dist',{recursive:true,force:true}); fs.rmSync('server.js',{force:true})\"",
     "lint": "tsc --noEmit"

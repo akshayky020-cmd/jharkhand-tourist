@@ -12,7 +12,7 @@ import {
   Printer,
   QrCode,
 } from 'lucide-react';
-import { apiFetch } from '../../Services/api.ts';
+import { apiFetch, resolveMediaUrl } from '../../Services/api.ts';
 import { downloadTicketPdf } from '../../Services/ticketPdf.ts';
 import { useApp } from '../../Context/AppContext.tsx';
 import type { BookingChannel, BookingItem, TripSearchResult } from '../../Services/types.ts';
@@ -774,7 +774,7 @@ export const AdminBookingsSection: React.FC<AdminBookingsSectionProps> = ({
               <div className="rounded-lg border border-slate-200 p-3">
                 <div className="mb-2 text-xs font-bold text-slate-700">Customer Payment Screenshot Proof</div>
                 <img
-                  src={inspectBooking.paymentScreenshotUrl}
+                  src={resolveMediaUrl(inspectBooking.paymentScreenshotUrl)}
                   alt="Payment screenshot"
                   className="max-h-56 rounded-lg border border-slate-200 object-contain"
                 />

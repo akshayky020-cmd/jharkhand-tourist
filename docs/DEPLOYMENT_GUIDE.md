@@ -11,8 +11,8 @@ Backend (`NODE_ENV=production`; can also start with `--production`):
 - `MONGODB_URI` — production Atlas URI with least-privilege DB user.
 - `MONGODB_TEST_URI` — test DB URI, test-named database only (keep out of production runtime if unused).
 - `AUTH_SECRET` — required, at least 32 characters, generated from a CSPRNG.
-- `APP_URL` — public HTTPS frontend origin.
-- `CORS_ORIGIN` — optional extra allowed frontend origin.
+- `APP_URL` — public HTTPS frontend origin (normalized to scheme://host[:port]; trailing slashes are ignored).
+- `CORS_ORIGIN` — optional extra allowed frontend origin(s), comma-separated (for example `https://app.example.com,https://staging.example.com`). The API also permits its own same-host origin automatically.
 - `ALLOW_DEMO_DATA` — leave unset or `false`; demo inventory is hidden from public APIs in production.
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — live mode requires live key ID/secret and a **dedicated webhook secret distinct from the API secret**.
 - `RAZORPAY_LIVE_APPROVED` — keep `false` until full sandbox/webhook/hosted checkout verification and explicit go-live approval; set `true` only then.
@@ -21,8 +21,9 @@ Backend (`NODE_ENV=production`; can also start with `--production`):
 - Do not set `RAZORPAY_SANDBOX_SECRET` in production.
 
 Frontend build-time variable:
-- `VITE_API_BASE_URL=https://api.example.com` (or leave empty if reverse-proxying `/api` and `/uploads` on the same origin).
-- `VITE_BACKEND_PROXY_TARGET` is development-only for the local Vite proxy.
+- `VITE_API_BASE_URL=https://jharkhand-tourist-b5ao.onrender.com` for production builds (committed in `.env.production`; override with your host's build-time environment variable if the API moves).
+- Leave `VITE_API_BASE_URL` empty during local development so Vite proxies `/api` and `/uploads` to `http://127.0.0.1:4001` (override with `VITE_BACKEND_PROXY_TARGET` if needed).
+- Backend-hosted `/uploads/...` media URLs are resolved against the same `VITE_API_BASE_URL` at runtime, so payment proofs, QR images and coach photos also load cross-origin.
 
 ## 3. Static frontend headers (required)
 Configure the host/CDN for the frontend HTML with at minimum:
@@ -68,17 +69,20 @@ Configure the host/CDN for the frontend HTML with at minimum:
 
 ## 8. Render deployment notes
 
-**Backend Web Service**
-- Build Command: `npm ci --include=dev` (use `npm install --include=dev` if no lockfile install is desired).
-- Start Command: `npm start` (runs `tsx 01_BACKEND/Server/server.ts --production`).
-- Health Check Path: `/api/health`.
-- Set `MONGODB_URI` and `AUTH_SECRET` (at least 32 characters) in the Render Environment tab. Also set `APP_URL` (and optionally `CORS_ORIGIN`) to the frontend HTTPS origin. Do not upload `01_BACKEND/.env`; it is local-only and gitignored.
+**Backend Web Service (live)**
+- Live URL: `https://jharkhand-tourist-b5ao.onrender.com`
+- Root Directory: repository root (leave blank in Render)
+- Build Command: `bun install --frozen-lockfile && bun run build`
+- Start Command: `bun run start` (runs `tsx 01_BACKEND/Server/server.ts --production`)
+- Health Check Path: `/api/health`
+- Set `NODE_ENV=production`, `MONGODB_URI`, and `AUTH_SECRET` (at least 32 characters) in the Render Environment tab. Set `APP_URL` (and optionally comma-separated `CORS_ORIGIN`) to the hosted frontend HTTPS origin. Do not upload `01_BACKEND/.env`; it is local-only and gitignored.
 - The service binds to `0.0.0.0:$PORT` automatically on Render. The API root `/` intentionally returns JSON 404; it does not serve the frontend.
 
 **Frontend Static Site**
-- Build Command: `npm ci --include=dev && npm run build`.
+- Build Command: `npm ci --include=dev && npm run build` (or `bun install --frozen-lockfile && bun run build`).
 - Publish Directory: `dist`.
-- Set `VITE_API_BASE_URL=https://<your-api-service>.onrender.com` and `VITE_PUBLIC_SITE_URL=https://<your-frontend-site>` as build-time environment variables.
-- If using one Web Service behind an external reverse proxy instead, configure that proxy separately; Render Web Services route directly to the backend port.
+- Production API base URL is committed in `.env.production` as `VITE_API_BASE_URL=https://jharkhand-tourist-b5ao.onrender.com`. Override it with the host's build-time environment variable only if the API URL changes.
+- Set `VITE_PUBLIC_SITE_URL=https://<your-frontend-site>` at build time for canonical URLs, robots.txt and sitemap.xml.
+- After the frontend host is assigned a URL, add that exact HTTPS origin to the backend's `APP_URL` or `CORS_ORIGIN` in Render so browser preflights and credentialed API requests are allowed.
 
-**Current status:** none of the gated production actions above were executed. The workspace contains no live credentials or hosting configuration.
+**Current status:** the backend is deployed and connected to MongoDB Atlas. The frontend production build is configured for the live Render API; the frontend static site must be hosted separately or opened from its production build.

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { resolveMediaUrl } from '../Services/api.ts';
 import type { LegalDocSlug, LegalDocumentItem, SeoSettings, SiteSettings, WebsiteCmsSettings } from '../Services/types.ts';
 
 function getPublicSiteBaseUrl(): string {
@@ -102,7 +103,7 @@ export function useDocumentSeo(params: {
     }
 
     const canonicalUrl = baseUrl ? `${baseUrl}${canonicalPath}` : canonicalPath;
-    const ogImage = absoluteUrl(seo.ogImageUrl, baseUrl);
+    const ogImage = absoluteUrl(resolveMediaUrl(seo.ogImageUrl), baseUrl);
 
     document.title = title;
     upsertMeta('name', 'description', description);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Upload, ArrowUp, ArrowDown, Lock, Unlock, Check, RefreshCw, Pencil } from 'lucide-react';
-import { apiFetch } from '../../Services/api.ts';
+import { apiFetch, resolveMediaUrl } from '../../Services/api.ts';
 import { SeatMap } from '../../Components/SeatMap.tsx';
 import type {
   BusItem,
@@ -523,7 +523,7 @@ export const AdminOperations: React.FC<AdminOperationsProps> = ({
           <div className="grid gap-4 sm:grid-cols-3">
             {activePhotoBus.photos.map((url, idx) => (
               <div key={`${url}-${idx}`} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                <img src={url} alt={`Bus ${idx + 1}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="aspect-[4/3] w-full object-cover" />
+                <img src={resolveMediaUrl(url)} alt={`Bus ${idx + 1}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="aspect-[4/3] w-full object-cover" />
                 <div className="flex items-center justify-between px-3 py-2 text-xs">
                   <span className="font-mono text-slate-600">{idx === 0 ? 'Primary Cover' : `Photo #${idx + 1}`}</span>
                   <button

@@ -11,7 +11,7 @@ import {
   Building2,
   Image as ImageIcon,
 } from 'lucide-react';
-import { apiFetch } from '../../Services/api.ts';
+import { apiFetch, resolveMediaUrl } from '../../Services/api.ts';
 import { SeatMap } from '../../Components/SeatMap.tsx';
 import type {
   BusItem,
@@ -602,7 +602,7 @@ export const AdminFleetSection: React.FC<AdminFleetSectionProps> = ({
               <div className="grid gap-3 sm:grid-cols-3">
                 {activePhotoBus.photos.map((url, idx) => (
                   <div key={`${url}-${idx}`} className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                    <img src={url} alt={`Coach ${idx + 1}`} className="aspect-[4/3] w-full object-cover" />
+                    <img src={resolveMediaUrl(url)} alt={`Coach ${idx + 1}`} className="aspect-[4/3] w-full object-cover" />
                     <div className="flex items-center justify-between px-3 py-2 text-xs">
                       <span className="font-mono text-slate-600">{idx === 0 ? 'Primary Cover' : `Photo #${idx + 1}`}</span>
                       <button
