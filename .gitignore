@@ -14,3 +14,4 @@ data/.session_secret
 data/.sandbox_rzp_secret
 data/.backend.lock
 data/.backend-runtime.json
+.vercel
