@@ -130,8 +130,9 @@ export function useDocumentSeo(params: {
       document.head.appendChild(ldScript);
     }
 
-    const organizationId = `${baseUrl || 'https://localhost'}/#organization`;
-    const websiteId = `${baseUrl || 'https://localhost'}/#website`;
+    const fallbackBaseUrl = 'https://jharkhand-tourist-02frontend.vercel.app';
+    const organizationId = `${baseUrl || fallbackBaseUrl}/#organization`;
+    const websiteId = `${baseUrl || fallbackBaseUrl}/#website`;
     const orgNode: Record<string, unknown> = {
       '@type': ['Organization', 'TravelAgency'],
       '@id': organizationId,

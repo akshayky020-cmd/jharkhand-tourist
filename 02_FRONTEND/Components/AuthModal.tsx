@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Smartphone, Mail, ShieldCheck, KeyRound, UserPlus } from 'lucide-react';
 import { apiFetch } from '../Services/api.ts';
 import { useApp } from '../Context/AppContext.tsx';
@@ -6,9 +6,49 @@ import type { UserProfile } from '../Services/types.ts';
 
 type AuthTab = 'otp' | 'google' | 'register' | 'password';
 
+type GoogleCredentialResponse = { credential?: string };
+type GoogleIdentityApi = {
+  initialize: (options: {
+    client_id: string;
+    callback: (response: GoogleCredentialResponse) => void;
+    ux_mode?: 'popup' | 'redirect';
+  }) => void;
+  renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+};
+
+function getGoogleIdentity(): GoogleIdentityApi | undefined {
+  const win = window as unknown as { google?: { accounts?: { id?: GoogleIdentityApi } } };
+  return win.google?.accounts?.id;
+}
+
+function loadGoogleIdentityScript(): Promise<void> {
+  if (getGoogleIdentity()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-jt-google-gis]') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Unable to load Google Sign-In. Please try again.')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.jtGoogleGis = '1';
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Unable to load Google Sign-In. Please try again.'));
+    document.head.appendChild(script);
+  });
+}
+
 export const AuthModal: React.FC = () => {
   const { authModalOpen, closeAuthModal, completeAuthSuccess, setSessionUser, currentLang, integrations, t } = useApp();
-  const [tab, setTab] = useState<AuthTab>('otp');
+  const otpUnavailable = import.meta.env.PROD && !integrations.smsConfigured;
+  const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  const googleOAuthReady = integrations.googleOAuthConfigured && Boolean(googleClientId);
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+  const [googleScriptError, setGoogleScriptError] = useState('');
+  const [tab, setTab] = useState<AuthTab>(() => (otpUnavailable ? 'password' : 'otp'));
   const [phone, setPhone] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpPreview, setOtpPreview] = useState('');
@@ -27,6 +67,66 @@ export const AuthModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [registerConsent, setRegisterConsent] = useState(false);
+
+  const handleGoogleCredential = async (credential: string | undefined) => {
+    if (!credential) {
+      setError('Google did not return a sign-in token. Please try again.');
+      return;
+    }
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({ idToken: credential, preferredLang: currentLang }),
+      });
+      setSessionUser(res.token, res.user);
+      completeAuthSuccess();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!authModalOpen || tab !== 'google' || !googleOAuthReady || !googleClientId) return;
+    let cancelled = false;
+    setGoogleScriptError('');
+    loadGoogleIdentityScript()
+      .then(() => {
+        if (cancelled || !googleButtonRef.current) return;
+        const googleIdentity = getGoogleIdentity();
+        if (!googleIdentity) throw new Error('Google Sign-In is unavailable in this browser. Please try again.');
+        googleIdentity.initialize({
+          client_id: googleClientId,
+          ux_mode: 'popup',
+          callback: (response) => {
+            void handleGoogleCredential(response.credential);
+          },
+        });
+        googleButtonRef.current.innerHTML = '';
+        googleIdentity.renderButton(googleButtonRef.current, {
+          theme: 'outline',
+          size: 'large',
+          width: '100%',
+          text: 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'left',
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setGoogleScriptError(err instanceof Error ? err.message : 'Unable to load Google Sign-In. Please try again.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // handleGoogleCredential is intentionally recreated with the current language/session handlers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authModalOpen, tab, googleOAuthReady, googleClientId, currentLang]);
 
   if (!authModalOpen) return null;
 
@@ -208,7 +308,7 @@ export const AuthModal: React.FC = () => {
                   {t('signIn', 'Sign In')}
                 </h2>
                 <p>
-                  {t('loginToConfirm', 'Sign in with Mobile OTP or Google to confirm your seat reservation.')}
+                  {t('loginToConfirm', 'Sign in to your account to confirm your seat reservation.')}
                 </p>
               </div>
             </div>
@@ -327,60 +427,106 @@ export const AuthModal: React.FC = () => {
               </div>
             )}
 
-            {!integrations.smsConfigured && !otpSent && (
+            {otpUnavailable && !otpSent && (
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <p>Mobile OTP is not configured on this deployment. Please use Password sign-in or create a new account.</p>
+                <button
+                  type="button"
+                  onClick={() => switchTab('password')}
+                  className="mt-1.5 font-bold text-[#0756C9] hover:underline"
+                >
+                  Use Password Instead
+                </button>
+              </div>
+            )}
+
+            {!integrations.smsConfigured && !otpUnavailable && !otpSent && (
               <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                SMS Gateway Sandbox active (configure <code className="font-mono">SMS_API_KEY</code> for live carrier SMS).
+                Local SMS sandbox active. Configure <code className="font-mono">SMS_WEBHOOK_URL</code> for live carrier SMS.
               </p>
             )}
 
             <button
               type="submit"
-              disabled={loading}
-              className="jt-btn jt-btn-yellow jt-btn-block min-h-[48px]"
+              disabled={loading || otpUnavailable}
+              className="jt-btn jt-btn-yellow jt-btn-block min-h-[48px] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Please wait...' : otpSent ? 'Verify OTP & Continue' : 'Send OTP'}
+              {loading ? 'Please wait...' : otpUnavailable ? 'OTP Sign-In Unavailable' : otpSent ? 'Verify OTP & Continue' : 'Send OTP'}
             </button>
           </form>
         )}
 
         {tab === 'google' && (
-          <form onSubmit={handleGoogleSignIn} className="mt-3.5 space-y-3">
-            {!integrations.googleOAuthConfigured && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Google Sign-In Sandbox (customer accounts only; configure <code className="font-mono">GOOGLE_CLIENT_ID</code> for live OAuth).
+          import.meta.env.PROD ? (
+            <div className="mt-3.5 space-y-3">
+              {!integrations.googleOAuthConfigured ? (
+                <>
+                  <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    Google sign-in is not configured on this deployment. Please use Password sign-in or create a new account.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('password')}
+                    className="jt-btn jt-btn-navy jt-btn-block min-h-[48px]"
+                  >
+                    Sign In with Password Instead
+                  </button>
+                </>
+              ) : !googleClientId ? (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Google sign-in is not ready on this frontend deployment. Please use Password sign-in or contact support.
+                </div>
+              ) : (
+                <>
+                  <div ref={googleButtonRef} className="min-h-[44px] w-full overflow-hidden rounded-md" />
+                  {googleScriptError && (
+                    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+                      {googleScriptError}
+                    </div>
+                  )}
+                  {loading && <p className="text-center text-xs font-medium text-slate-500">Signing in with Google...</p>}
+                </>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleGoogleSignIn} className="mt-3.5 space-y-3">
+              {!integrations.googleOAuthConfigured && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Google Sign-In Sandbox (customer accounts only; configure GOOGLE_CLIENT_ID for live OAuth).
+                </div>
+              )}
+              <div>
+                <label className="jt-form-label">Google Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@gmail.com"
+                  className="jt-field"
+                />
               </div>
-            )}
-            <div>
-              <label className="jt-form-label">Google Email Address</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@gmail.com"
-                className="jt-field"
-              />
-            </div>
-            <div>
-              <label className="jt-form-label">Full Name</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your Google profile name"
-                className="jt-field"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="jt-btn jt-btn-outline jt-btn-block min-h-[48px]"
-            >
-              <ShieldCheck className="h-4 w-4 text-blue-700" />
-              {loading ? 'Signing in...' : 'Continue with Google Account'}
-            </button>
-          </form>
+              <div>
+                <label className="jt-form-label">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your Google profile name"
+                  className="jt-field"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="jt-btn jt-btn-outline jt-btn-block min-h-[48px]"
+              >
+                <ShieldCheck className="h-4 w-4 text-blue-700" />
+                {loading ? 'Signing in...' : 'Continue with Google Account'}
+              </button>
+            </form>
+          )
         )}
 
         {tab === 'register' && (
@@ -475,6 +621,7 @@ export const AuthModal: React.FC = () => {
                 <label className="jt-form-label">Password</label>
                 <button
                   type="button"
+                  disabled={otpUnavailable}
                   onClick={() => {
                     setForgotMode(true);
                     setError('');
@@ -487,7 +634,8 @@ export const AuthModal: React.FC = () => {
                       setResetPhone(identifier.replace(/\D/g, '').slice(-10));
                     }
                   }}
-                  className="min-h-[32px] text-xs font-bold text-[#0756C9] hover:underline"
+                  title={otpUnavailable ? 'Password reset via OTP is not configured on this deployment.' : undefined}
+                  className="min-h-[32px] text-xs font-bold text-[#0756C9] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Forgot Password? Reset via OTP
                 </button>
@@ -514,6 +662,11 @@ export const AuthModal: React.FC = () => {
 
         {tab === 'password' && forgotMode && (
           <form onSubmit={resetOtpSent ? handleResetPasswordSubmit : handleSendResetOtp} className="mt-3.5 space-y-3">
+            {otpUnavailable && (
+              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Password reset via OTP is not configured on this deployment. Please contact support for account recovery.
+              </p>
+            )}
             <div className="jt-policy-box flex items-center justify-between gap-2">
               <span>Reset passenger password with 6-digit OTP verification</span>
               <button
@@ -592,8 +745,8 @@ export const AuthModal: React.FC = () => {
 
             <button
               type="submit"
-              disabled={loading}
-              className="jt-btn jt-btn-yellow jt-btn-block min-h-[48px]"
+              disabled={loading || otpUnavailable}
+              className="jt-btn jt-btn-yellow jt-btn-block min-h-[48px] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? 'Please wait...' : resetOtpSent ? 'Verify OTP & Update Password' : 'Send Password Reset OTP'}
             </button>

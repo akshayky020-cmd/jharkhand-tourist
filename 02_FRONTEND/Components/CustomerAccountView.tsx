@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Ticket, Bell, User, MessageSquare, AlertCircle, CheckCircle2, Star, Upload } from 'lucide-react';
+import { Ticket, Bell, User, MessageSquare, AlertCircle, CheckCircle2, Star, Upload, RefreshCw } from 'lucide-react';
 import { apiFetch, getAuthToken } from '../Services/api.ts';
 import { useApp } from '../Context/AppContext.tsx';
 import { TicketCard } from './TicketCard.tsx';
@@ -179,7 +179,7 @@ export const CustomerAccountView: React.FC<CustomerAccountViewProps> = ({ onOpen
         </span>
         <h2 className="mt-4 font-display text-xl font-extrabold text-[#041D42]">{t('myBookingsTitle', 'My Journeys & Tickets')}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
-          Sign in with your Mobile OTP or Google Account to view upcoming journeys, download PDF tickets, or check refund status.
+          Sign in to view upcoming journeys, download PDF tickets, or check refund status.
         </p>
         <button
           type="button"
@@ -374,8 +374,23 @@ export const CustomerAccountView: React.FC<CustomerAccountViewProps> = ({ onOpen
       {loading && <div className="py-8 text-center text-sm text-slate-500">Loading your records...</div>}
 
       {loadError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-          {loadError}
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          role="alert"
+        >
+          <span className="flex min-w-0 items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => { void loadData(); }}
+            disabled={loading}
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100 disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            {loading ? 'Retrying...' : 'Retry'}
+          </button>
         </div>
       )}
 

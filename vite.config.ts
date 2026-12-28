@@ -41,7 +41,10 @@ const PUBLIC_INDEXABLE_PAGES = [
 
 function getPublicSiteUrl(): string {
   const configured = (process.env.VITE_PUBLIC_SITE_URL || '').trim().replace(/\/+$/, '');
-  return configured || 'http://127.0.0.1:5174';
+  if (configured) return configured;
+  return process.env.NODE_ENV === 'production'
+    ? 'https://jharkhand-tourist-02frontend.vercel.app'
+    : 'http://127.0.0.1:5174';
 }
 
 function buildRobotsTxt(baseUrl: string): string {

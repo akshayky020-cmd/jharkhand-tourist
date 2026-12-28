@@ -33,6 +33,7 @@ interface AppContextValue {
   authLoading: boolean;
   sessionId: string;
   loadingBootstrap: boolean;
+  bootstrapError: string;
   refreshBootstrap: () => Promise<void>;
   setSessionUser: (token: string | null, user: UserProfile | null, portal?: 'customer' | 'admin') => void;
   logout: () => void;
@@ -168,6 +169,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authPortal, setAuthPortal] = useState<'customer' | 'admin' | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
+  const [bootstrapError, setBootstrapError] = useState('');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingAuthCallback, setPendingAuthCallback] = useState<(() => void) | null>(null);
   const sessionId = getGuestSessionId();
@@ -180,6 +182,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentLang]);
 
   const refreshBootstrap = useCallback(async () => {
+    setLoadingBootstrap(true);
+    setBootstrapError('');
     try {
       const data = await apiFetch<{
         settings: SiteSettings;
@@ -217,8 +221,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLanguages(data.languages);
       setLocations(data.locations);
       setRoutes(data.routes);
+      setBootstrapError('');
     } catch (err) {
       console.error('Bootstrap load failed:', err);
+      setBootstrapError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load website information right now. Please check your connection and try again.'
+      );
     } finally {
       setLoadingBootstrap(false);
     }
@@ -329,6 +339,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         authLoading,
         sessionId,
         loadingBootstrap,
+        bootstrapError,
         refreshBootstrap,
         setSessionUser,
         logout,

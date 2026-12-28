@@ -54,6 +54,8 @@ import type {
 
 interface BusDetailModalProps {
   trip: TripSearchResult | null;
+  initialBoardingPoint?: string;
+  initialDroppingPoint?: string;
   onClose: () => void;
   onBookingCompleted: (booking: BookingItem) => void;
   onOpenDirectSupport: (trip: TripSearchResult) => void;
@@ -111,6 +113,8 @@ function loadRazorpayCheckoutScript(): Promise<void> {
 
 export const BusDetailModal: React.FC<BusDetailModalProps> = ({
   trip,
+  initialBoardingPoint,
+  initialDroppingPoint,
   onClose,
   onBookingCompleted,
   onOpenDirectSupport,
@@ -202,17 +206,26 @@ export const BusDetailModal: React.FC<BusDetailModalProps> = ({
     setOnlinePaymentResult(null);
     setIdempotencyKey(createIdempotencyKey());
     if (trip) {
+      const labelFor = (stop: TripSearchResult['stops'][number]) => `${stop.city} - ${stop.standName}`;
       const boardStops = trip.stops.filter((s) => s.boardingAllowed);
       const dropStops = trip.stops.filter((s) => s.droppingAllowed);
-      const firstBoard = boardStops[0] || trip.stops[0];
-      const lastDrop = dropStops[dropStops.length - 1] || trip.stops[trip.stops.length - 1];
-      setBoardingPoint(firstBoard ? `${firstBoard.city} - ${firstBoard.standName}` : '');
-      setDroppingPoint(lastDrop ? `${lastDrop.city} - ${lastDrop.standName}` : '');
+      const boardCandidates = boardStops.length ? boardStops : trip.stops;
+      const dropCandidates = dropStops.length ? dropStops : trip.stops;
+      const preferredBoard =
+        initialBoardingPoint && boardCandidates.some((s) => labelFor(s) === initialBoardingPoint)
+          ? initialBoardingPoint
+          : labelFor(boardCandidates[0]);
+      const preferredDrop =
+        initialDroppingPoint && dropCandidates.some((s) => labelFor(s) === initialDroppingPoint)
+          ? initialDroppingPoint
+          : labelFor(dropCandidates[dropCandidates.length - 1]);
+      setBoardingPoint(boardCandidates.length ? preferredBoard : '');
+      setDroppingPoint(dropCandidates.length ? preferredDrop : '');
       apiFetch<{ coupons: CouponInfo[] }>('/api/coupons')
         .then((res) => setAvailableCoupons(res.coupons || []))
         .catch(() => {});
     }
-  }, [trip]);
+  }, [trip, initialBoardingPoint, initialDroppingPoint]);
 
   useEffect(() => {
     if (user) {

@@ -1,6 +1,8 @@
-import React, { Suspense, lazy, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   Search,
+  AlertCircle,
+  RefreshCw,
   ArrowLeftRight,
   PhoneCall,
   MessageCircle,
@@ -86,6 +88,48 @@ const HOME_ROUTE_IMAGES = [
   '/src/assets/images/bus_non_ac_deluxe_1795159782228.jpg',
 ];
 
+function toLocalIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+type TripStop = TripSearchResult['stops'][number];
+
+function formatStopLabel(stop: TripStop | undefined): string {
+  if (!stop) return 'Not specified';
+  return `${stop.city} - ${stop.standName}`;
+}
+
+function matchesStopQuery(stop: TripStop, query: string): boolean {
+  return (
+    stop.city.toLowerCase().includes(query) ||
+    stop.standName.toLowerCase().includes(query) ||
+    stop.state.toLowerCase().includes(query)
+  );
+}
+
+function getTripBoardingPoint(trip: TripSearchResult, fromQuery: string): string {
+  const allowed = trip.stops.filter((stop) => stop.boardingAllowed);
+  const candidates = allowed.length > 0 ? allowed : trip.stops;
+  const rawQuery = fromQuery.trim().toLowerCase();
+  const query = (rawQuery.includes(' - ') ? rawQuery.split(' - ')[0] : rawQuery).trim();
+  const matched = query ? candidates.find((stop) => matchesStopQuery(stop, query)) : undefined;
+  return formatStopLabel(matched || candidates[0]);
+}
+
+function getTripDroppingPoint(trip: TripSearchResult, toQuery: string): string {
+  const allowed = trip.stops.filter((stop) => stop.droppingAllowed);
+  const candidates = allowed.length > 0 ? allowed : trip.stops;
+  const rawQuery = toQuery.trim().toLowerCase();
+  const query = (rawQuery.includes(' - ') ? rawQuery.split(' - ')[0] : rawQuery).trim();
+  const matched = query
+    ? [...candidates].reverse().find((stop) => matchesStopQuery(stop, query))
+    : undefined;
+  return formatStopLabel(matched || candidates[candidates.length - 1]);
+}
+
 const PortalShell: React.FC = () => {
   const {
     settings,
@@ -100,6 +144,9 @@ const PortalShell: React.FC = () => {
     routes,
     user,
     sessionId,
+    loadingBootstrap,
+    bootstrapError,
+    refreshBootstrap,
     authModalOpen,
     openAuthModal,
     logout,
@@ -112,17 +159,17 @@ const PortalShell: React.FC = () => {
   const [activeVertical, setActiveVertical] = useState<'buses' | 'hotels'>('buses');
   const [hotelHubSearch, setHotelHubSearch] = useState('');
 
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => toLocalIsoDate(new Date()), []);
   const tomorrowIso = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    return toLocalIsoDate(d);
   }, []);
 
   // Search filters (no hardcoded default origin/destination; users can search any city/stand across India)
   const [fromQuery, setFromQuery] = useState('');
   const [toQuery, setToQuery] = useState('');
-  const [journeyDate, setJourneyDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [journeyDate, setJourneyDate] = useState(() => toLocalIsoDate(new Date()));
   const [busTypeFilter, setBusTypeFilter] = useState('all');
 
   // Bus listing filter & sort controls
@@ -141,6 +188,7 @@ const PortalShell: React.FC = () => {
   const [loadingTrips, setLoadingTrips] = useState(true);
   const [searchError, setSearchError] = useState('');
   const [selectedTrip, setSelectedTrip] = useState<TripSearchResult | null>(null);
+  const searchRequestRef = useRef(0);
 
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [supportChannel, setSupportChannel] = useState<BookingChannel>('whatsapp');
@@ -167,6 +215,7 @@ const PortalShell: React.FC = () => {
 
   const runSearch = useCallback(
     async (overrides?: { from?: string; to?: string; date?: string; busType?: string }) => {
+      const requestId = ++searchRequestRef.current;
       setLoadingTrips(true);
       setSearchError('');
       try {
@@ -194,11 +243,15 @@ const PortalShell: React.FC = () => {
           sessionId,
         });
         const res = await apiFetch<{ trips: TripSearchResult[] }>(`/api/trips/search?${qs.toString()}`);
+        if (requestId !== searchRequestRef.current) return;
         setTrips(res.trips);
       } catch (err) {
+        if (requestId !== searchRequestRef.current) return;
         setSearchError(err instanceof Error ? err.message : 'Unable to fetch available buses');
       } finally {
-        setLoadingTrips(false);
+        if (requestId === searchRequestRef.current) {
+          setLoadingTrips(false);
+        }
       }
     },
     [fromQuery, toQuery, journeyDate, busTypeFilter, sessionId]
@@ -290,7 +343,6 @@ const PortalShell: React.FC = () => {
     setDepWindow('all');
     if (busTypeFilter !== 'all') {
       setBusTypeFilter('all');
-      runSearch({ busType: 'all' });
     }
   };
 
@@ -313,6 +365,9 @@ const PortalShell: React.FC = () => {
           loc.standName.toLowerCase().includes(q))
     );
   }, [locations, hotelHubSearch]);
+
+  const hasNoInventory =
+    !loadingBootstrap && !bootstrapError && locations.length === 0 && routes.length === 0;
 
   const handleSwap = (e?: React.MouseEvent<HTMLButtonElement>) => {
     e?.preventDefault();
@@ -566,6 +621,28 @@ const PortalShell: React.FC = () => {
 
       {/* MAIN CONTENT */}
       <main className="flex-1 min-w-0">
+        {bootstrapError && (
+          <div className="border-b border-amber-200 bg-amber-50" role="alert">
+            <div className="jt-container flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs text-amber-950 sm:text-sm">
+              <span className="flex min-w-0 items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <span>
+                  <strong className="font-bold">Some website data could not be loaded.</strong>{' '}
+                  {bootstrapError}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => { void refreshBootstrap(); }}
+                disabled={loadingBootstrap}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:cursor-wait disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingBootstrap ? 'animate-spin' : ''}`} />
+                {loadingBootstrap ? 'Retrying...' : 'Retry'}
+              </button>
+            </div>
+          </div>
+        )}
         {view === 'home' && (
           <div>
             {/* HERO + SEARCH */}
@@ -739,7 +816,6 @@ const PortalShell: React.FC = () => {
                                 type="button"
                                 onClick={() => {
                                   setJourneyDate(todayIso);
-                                  runSearch({ date: todayIso });
                                 }}
                                 className={`jt-date-quick ${journeyDate === todayIso ? 'is-active' : ''}`}
                               >
@@ -749,7 +825,6 @@ const PortalShell: React.FC = () => {
                                 type="button"
                                 onClick={() => {
                                   setJourneyDate(tomorrowIso);
-                                  runSearch({ date: tomorrowIso });
                                 }}
                                 className={`jt-date-quick ${journeyDate === tomorrowIso ? 'is-active' : ''}`}
                               >
@@ -760,6 +835,7 @@ const PortalShell: React.FC = () => {
                           <input
                             id="date-input"
                             type="date"
+                            min={todayIso}
                             value={journeyDate}
                             onChange={(e) => setJourneyDate(e.target.value)}
                             className="jt-search-input"
@@ -767,9 +843,17 @@ const PortalShell: React.FC = () => {
                         </div>
                       </div>
 
-                      <button type="submit" className="jt-btn jt-btn-yellow jt-search-submit">
-                        <Search className="h-5 w-5" />
-                        {t('searchBuses', 'Search Bus')}
+                      <button
+                        type="submit"
+                        disabled={loadingTrips}
+                        className="jt-btn jt-btn-yellow jt-search-submit disabled:cursor-wait disabled:opacity-70"
+                      >
+                        {loadingTrips ? (
+                          <RefreshCw className="h-5 w-5 animate-spin" />
+                        ) : (
+                          <Search className="h-5 w-5" />
+                        )}
+                        {loadingTrips ? 'Searching...' : t('searchBuses', 'Search Bus')}
                       </button>
                     </div>
 
@@ -809,7 +893,6 @@ const PortalShell: React.FC = () => {
                           value={busTypeFilter}
                           onChange={(e) => {
                             setBusTypeFilter(e.target.value);
-                            runSearch({ busType: e.target.value });
                           }}
                           className="jt-coach-select max-w-full"
                         >
@@ -828,7 +911,6 @@ const PortalShell: React.FC = () => {
                             onClick={() => {
                               setFromQuery('');
                               setToQuery('');
-                              runSearch({ from: '', to: '' });
                             }}
                             className="text-xs font-bold text-[#0756C9] hover:underline"
                           >
@@ -837,6 +919,11 @@ const PortalShell: React.FC = () => {
                         )}
                       </div>
                     </div>
+                    {locationSuggestions.length === 0 && !loadingBootstrap && !bootstrapError && (
+                      <p className="mt-2.5 text-[11px] font-medium text-slate-500">
+                        Destination suggestions are not available yet. You can type any city or bus stand manually, or check back soon.
+                      </p>
+                    )}
                   </form>
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -1069,6 +1156,14 @@ const PortalShell: React.FC = () => {
 
                   <button
                     type="button"
+                    onClick={() => setCabinFilter((c) => (c === 'non_ac' ? 'all' : 'non_ac'))}
+                    className={`jt-filter-btn ${cabinFilter === 'non_ac' ? 'is-active' : ''}`}
+                  >
+                    Non-AC
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setCabinFilter((c) => (c === 'sleeper' ? 'all' : 'sleeper'))}
                     className={`jt-filter-btn ${cabinFilter === 'sleeper' ? 'is-active' : ''}`}
                   >
@@ -1153,8 +1248,23 @@ const PortalShell: React.FC = () => {
                 )}
 
                 {searchError && (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
-                    {searchError}
+                  <div
+                    className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
+                    role="alert"
+                  >
+                    <span className="flex min-w-0 items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{searchError}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { void runSearch(); }}
+                      disabled={loadingTrips}
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100 disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingTrips ? 'animate-spin' : ''}`} />
+                      {loadingTrips ? 'Retrying...' : 'Retry'}
+                    </button>
                   </div>
                 )}
 
@@ -1165,7 +1275,7 @@ const PortalShell: React.FC = () => {
                         <div key={n} className="jt-skeleton h-44 w-full" />
                       ))}
                     </div>
-                  ) : filteredTrips.length === 0 ? (
+                  ) : searchError ? null : filteredTrips.length === 0 ? (
                     <div className="jt-card px-6 py-12 text-center">
                       <span className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-[#eaf2ff] text-[#0756C9]">
                         <Bus className="h-8 w-8" />
@@ -1173,10 +1283,16 @@ const PortalShell: React.FC = () => {
                       <p className="mt-4 font-display text-lg font-extrabold text-[#041D42]">
                         {trips.length > 0
                           ? 'No buses match your active filters.'
+                          : hasNoInventory
+                          ? 'No buses are currently available.'
                           : t('noBusesFound', 'No buses found for this route or date.')}
                       </p>
                       <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                        Try changing your route, travel date, or coach filters to see more available options.
+                        {trips.length > 0
+                          ? 'Try changing your route, travel date, or coach filters to see more available options.'
+                          : hasNoInventory
+                          ? 'Our schedules are being updated. Please check back soon or contact support for assistance.'
+                          : 'Try changing your route, travel date, or coach filters to see more available options.'}
                       </p>
                       <div className="mt-5 flex flex-wrap justify-center gap-3">
                         {trips.length > 0 ? (
@@ -1194,7 +1310,6 @@ const PortalShell: React.FC = () => {
                               setFromQuery('');
                               setToQuery('');
                               setJourneyDate('');
-                              runSearch({ from: '', to: '', date: '' });
                             }}
                             className="jt-btn jt-btn-yellow"
                           >
@@ -1218,6 +1333,9 @@ const PortalShell: React.FC = () => {
                         const discountPct = hasDiscount
                           ? Math.round(((trip.originalFare - trip.baseFare) / trip.originalFare) * 100)
                           : 0;
+                        const operatorName = trip.operatorName || 'Jharkhand Tourist';
+                        const boardingPoint = getTripBoardingPoint(trip, fromQuery);
+                        const droppingPoint = getTripDroppingPoint(trip, toQuery);
 
                         return (
                           <article key={trip.id} className="jt-bus-card">
@@ -1252,11 +1370,16 @@ const PortalShell: React.FC = () => {
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                   <div className="min-w-0 flex-1">
+                                    <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                                      Bus Operator
+                                    </div>
                                     <h3 className="font-display text-base font-extrabold leading-snug text-[#041D42] break-words sm:text-lg">
-                                      {trip.busName}
+                                      {operatorName}
                                     </h3>
                                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-slate-500">
                                       <span className="jt-badge jt-badge-blue">{trip.busType}</span>
+                                      <span className="break-words font-semibold text-slate-600">{trip.busName}</span>
+                                      <span>·</span>
                                       <span className="font-mono">{trip.registrationNumber}</span>
                                       <span>·</span>
                                       <span>{trip.journeyDate}</span>
@@ -1299,6 +1422,24 @@ const PortalShell: React.FC = () => {
                                   </div>
                                 </div>
 
+                                {/* Boarding & Dropping Points */}
+                                <div className="mt-3 grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
+                                  <div className="flex min-w-0 items-start gap-1.5">
+                                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0756C9]" />
+                                    <span className="min-w-0 break-words">
+                                      <span className="font-bold text-slate-700">Boarding Point: </span>
+                                      {boardingPoint}
+                                    </span>
+                                  </div>
+                                  <div className="flex min-w-0 items-start gap-1.5">
+                                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+                                    <span className="min-w-0 break-words">
+                                      <span className="font-bold text-slate-700">Dropping Point: </span>
+                                      {droppingPoint}
+                                    </span>
+                                  </div>
+                                </div>
+
                                 {/* Guarantee + Amenities + Stops */}
                                 <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
                                   {trip.onTimeGuarantee && (
@@ -1338,7 +1479,7 @@ const PortalShell: React.FC = () => {
                                 </div>
                                 <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-700 tabular-nums">
                                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                  {trip.availableSeats} / {trip.totalSeats} Seats left
+                                  Available Seats: {trip.availableSeats} / Total Seats: {trip.totalSeats}
                                 </div>
                               </div>
 
@@ -1346,9 +1487,10 @@ const PortalShell: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setSelectedTrip(trip)}
+                                  aria-label={`Book now on ${operatorName}`}
                                   className="jt-btn jt-btn-yellow w-full"
                                 >
-                                  {t('viewSeatsBook', 'Select Seats')}
+                                  Book Now
                                   <ArrowRight className="h-4 w-4" />
                                 </button>
                                 <button
@@ -1882,6 +2024,8 @@ const PortalShell: React.FC = () => {
         <Suspense fallback={null}>
           <BusDetailModal
             trip={selectedTrip}
+            initialBoardingPoint={getTripBoardingPoint(selectedTrip, fromQuery)}
+            initialDroppingPoint={getTripDroppingPoint(selectedTrip, toQuery)}
             onClose={() => setSelectedTrip(null)}
             onBookingCompleted={() => {
               runSearch();
