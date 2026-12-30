@@ -35,6 +35,7 @@ import { AppProvider } from '../Context/AppContext.tsx';
 import { useApp } from '../Hooks/useApp.ts';
 import { useDocumentSeo } from '../Hooks/useDocumentSeo.ts';
 import { AdminPage } from '../Pages/AdminPage.tsx';
+import { AuthModal } from '../Components/AuthModal.tsx';
 import { BookingsPage } from '../Pages/BookingsPage.tsx';
 import { RoutesPage } from '../Pages/RoutesPage.tsx';
 import { SupportPage } from '../Pages/SupportPage.tsx';
@@ -42,7 +43,7 @@ import { apiFetch, resolveMediaUrl } from '../Services/api.ts';
 import { LEGAL_PAGE_SLUGS, LegalPageView } from '../Components/LegalPageView.tsx';
 import type { BookingChannel, CouponInfo, LegalDocSlug, TripSearchResult } from '../Services/types.ts';
 
-const AuthModal = lazy(() => import('../Components/AuthModal.tsx').then((m) => ({ default: m.AuthModal })));
+
 const BusDetailModal = lazy(() =>
   import('../Components/BusDetailModal.tsx').then((m) => ({ default: m.BusDetailModal }))
 );
@@ -647,14 +648,31 @@ const PortalShell: React.FC = () => {
           <div>
             {/* HERO + SEARCH */}
             <section className="jt-hero">
-              <img
-                src={resolveMediaUrl(websiteCms.heroBannerUrl) || '/src/assets/images/hero_luxury_coach_1795159781429.jpg'}
-                alt="Luxury intercity highway coach traveling across India"
-                referrerPolicy="no-referrer"
-                decoding="async"
-                fetchPriority="high"
-                className="jt-hero-bg"
-              />
+              <picture className="contents">
+                {(!resolveMediaUrl(websiteCms.heroBannerUrl) ||
+                  resolveMediaUrl(websiteCms.heroBannerUrl) ===
+                    '/src/assets/images/hero_luxury_coach_1795159781429.jpg') && (
+                  <>
+                    <source
+                      media="(max-width: 639px)"
+                      srcSet="/src/assets/images/hero_luxury_coach_1795159781429-mobile.webp"
+                      type="image/webp"
+                    />
+                    <source
+                      srcSet="/src/assets/images/hero_luxury_coach_1795159781429.webp"
+                      type="image/webp"
+                    />
+                  </>
+                )}
+                <img
+                  src={resolveMediaUrl(websiteCms.heroBannerUrl) || '/src/assets/images/hero_luxury_coach_1795159781429.jpg'}
+                  alt="Luxury intercity highway coach traveling across India"
+                  referrerPolicy="no-referrer"
+                  decoding="async"
+                  fetchPriority="high"
+                  className="jt-hero-bg"
+                />
+              </picture>
               <div aria-hidden="true" className="jt-hero-overlay" />
               <div aria-hidden="true" className="jt-hero-swoosh" />
 
@@ -2016,9 +2034,7 @@ const PortalShell: React.FC = () => {
 
       {/* LAZY MODALS (mounted only when active so initial JS bundle stays lean) */}
       {authModalOpen && (
-        <Suspense fallback={null}>
-          <AuthModal />
-        </Suspense>
+        <AuthModal />
       )}
       {selectedTrip && (
         <Suspense fallback={null}>

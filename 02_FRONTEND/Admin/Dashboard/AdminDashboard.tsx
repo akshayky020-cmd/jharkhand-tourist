@@ -390,17 +390,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitAdmin }) =
     setProfileMenuOpen(false);
   };
 
-  if (authLoading) {
-    return (
-      <div className="jt-admin-gate">
-        <div className="jt-admin-gate-card p-8 text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#d5e2f4] border-t-[#0756C9]" />
-          <p className="mt-4 text-sm font-bold text-[#062B63]">Verifying Admin Session...</p>
-        </div>
-      </div>
-    );
-  }
-
   if (isBusOwnerPortal && user) {
     return <OwnerDashboard onExitAdmin={onExitAdmin} />;
   }

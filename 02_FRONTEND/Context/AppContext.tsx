@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiFetch, setAuthToken, getGuestSessionId, resolveMediaUrl } from '../Services/api.ts';
 import type {
   IntegrationStatus,
@@ -172,6 +172,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [bootstrapError, setBootstrapError] = useState('');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingAuthCallback, setPendingAuthCallback] = useState<(() => void) | null>(null);
+  const authVersionRef = useRef(0);
   const sessionId = getGuestSessionId();
 
   useEffect(() => {
@@ -236,8 +237,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     refreshBootstrap();
+    const authVersion = authVersionRef.current;
     apiFetch<{ user: UserProfile; portal?: 'customer' | 'admin' }>('/api/auth/me')
       .then((res) => {
+        if (authVersionRef.current !== authVersion) return;
         setUser(res.user);
         setAuthPortal(res.portal || 'customer');
         if (res.user.preferredLang && !window.localStorage.getItem('jt_lang')) {
@@ -245,12 +248,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       })
       .catch(() => {
+        if (authVersionRef.current !== authVersion) return;
         setAuthToken(null);
         setUser(null);
         setAuthPortal(null);
       })
       .finally(() => {
-        setAuthLoading(false);
+        if (authVersionRef.current === authVersion) {
+          setAuthLoading(false);
+        }
       });
   }, [refreshBootstrap]);
 
@@ -283,17 +289,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setSessionUser = useCallback(
     (token: string | null, nextUser: UserProfile | null, portal: 'customer' | 'admin' = 'customer') => {
+      authVersionRef.current += 1;
       setAuthToken(token);
       setUser(nextUser);
       setAuthPortal(nextUser ? portal : null);
+      setAuthLoading(false);
     },
     []
   );
 
   const logout = useCallback(() => {
+    authVersionRef.current += 1;
     setAuthToken(null);
     setUser(null);
     setAuthPortal(null);
+    setAuthLoading(false);
     apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {
       // ignore cookie clear error
     });
